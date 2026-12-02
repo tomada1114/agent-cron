@@ -2,7 +2,7 @@
 
 This file holds what every agent needs before it knows which task it is on: what the
 app is, how to check a change, where code goes, and which decisions need a human. It is
-the one guide Claude Code and Codex CLI share, and it leaves three things to others:
+the one guide Claude Code reads (through `CLAUDE.md`), and it leaves three things to others:
 
 - **The conventions of one kind of change** belong to a skill under `.agents/skills/`,
   loaded when the work calls for it — [Skills](#skills) says where they live.
@@ -288,7 +288,7 @@ the new one.
 
 ## Skills
 
-Skills are authored under `.agents/skills/` (the path Codex CLI reads) and mirrored
+Skills are authored under `.agents/skills/` and mirrored
 byte-for-byte into `.claude/skills/` (the only path Claude Code reads) by
 `just agents-sync` — edit only the authored copy, commit both trees together, and let
 `just agents-check` report any drift.
@@ -300,7 +300,6 @@ byte-for-byte into `.claude/skills/` (the only path Claude Code reads) by
 | `create-pr` | Opening or updating a pull request: title, body, Release impact, evidence |
 | `triaging-issues` | Filing or labelling an issue: type, priority, blocked, tracking |
 | `shipping-issues` | Claude Code on the developer's machine: taking ranked open issues to merged pull requests — rank, implement (worktrees), `/code-review` of the branch and its findings, PR, CI, merge |
-| `codex-shipping-issues` | Codex: shipping one issue through a pre-PR read-only fresh-context review of the branch, a regular PR, current-head CI, and the merge the request authorizes, over GitHub MCP |
 | `cloud-claude-shipping-issues` | A Claude Code cloud session (`CLAUDE_CODE_REMOTE=true`): shipping issues serially over REST `gh api` calls — rank, implement, `/code-review` of the branch, PR, CI, merge |
 | `steering-the-roadmap` | Changing `docs/architecture/roadmap.md` (Now / Next / Later) |
 | `merging-dependency-prs` | Landing open Dependabot and Renovate pull requests; a pre-1.0 ratatui minor lands alone |
@@ -323,8 +322,7 @@ byte-for-byte into `.claude/skills/` (the only path Claude Code reads) by
 ### Rules
 
 The files under `.claude/rules/` load by path: each applies while you touch a file
-matching its `paths:` globs. They are Claude Code-only and are not mirrored; under
-Codex CLI, read the one that matches the file you are changing.
+matching its `paths:` globs. They are not mirrored.
 
 | Rule | Loads when you touch |
 |---|---|
@@ -342,14 +340,13 @@ not be edited by hand.
 
 | Agent | Takes |
 |---|---|
-| `executor` | a settled spec with a clear pass/fail: implementation, tests, getting a check green, bulk edits |
-| `architect` | complex multi-file implementation, design judgment, review and bug finding, synthesis, a spec that still has holes |
+| `executor` | a settled spec with a clear pass/fail: implementation, tests, getting a check green, bulk edits, wide detection across many files |
+| `architect` | design judgment, review and bug finding on a bounded scope (a diff, a few files), a foundation, a spec that still has holes |
 | `scout` | read-only, judgment-free research: collecting, enumerating, or summarizing without changing any file |
-| `worker` | single-shot, tool-free writing or checking from a complete brief |
+| `worker` | single-shot, tool-free writing or checking from a complete brief; synthesis of several reports pasted into the brief |
 
-These are Claude Code-only: like `.claude/rules/`, they are not mirrored, and Codex CLI
-reads nothing under `.claude/agents/`. Under Codex CLI, a step a skill hands to one of
-these agents runs inline in the main session instead.
+Like `.claude/rules/`, they are not mirrored. A step a skill hands to one of these
+agents runs inline in the main session when no sub-agent is available.
 
 ## Security and human approval
 
@@ -377,9 +374,8 @@ of them on one host, but this repository ships none (see "Enforcement layers").
   crates.io or a package-manager tap. The tool has no distribution: it is installed
   from its checkout with `cargo install --path`.
 - Creating or pushing a release tag.
-- Editing a personal permission file — `.claude/settings.local.json`,
-  `~/.claude/settings.json`, or Codex rules under `.codex/` or `~/.codex/rules/` —
-  unless the owner asks for it in that session: it decides what an agent may run, so
+- Editing a personal permission file — `.claude/settings.local.json`
+  or `~/.claude/settings.json` — unless the owner asks for it in that session: it decides what an agent may run, so
   changing it changes the agent's own limits, and no review ever sees it.
 - Adding a new crate — see the dependency policy in `.claude/rules/project.md`.
 - Weakening any gate: lowering a coverage floor (the `test-core` and `test-xtask`
@@ -419,7 +415,7 @@ writes that skill exists to make, for that invocation only.
   on open issues, branches and pushes, the pull request, merging it once CI passes,
   the follow-up issues and the design-decision comments it posts, and removing the
   branches and worktrees it created — never a reply to or resolution of a review thread
-  or an `@codex review` comment.
+  or a review-bot comment.
 - `cloud-claude-shipping-issues`: the writes its `SKILL.md` lists — pushing its own
   branch; creating the pull request; on that open PR alone, appending `Closes #<n>` to
   its body when missing or retargeting its base to the default branch; merging it once
@@ -429,12 +425,7 @@ writes that skill exists to make, for that invocation only.
   design-block label and the ship contract's `design=open`); filing and labelling
   follow-up issues; and removing `blocked: dependency` from the issues its merge
   unblocked — never a branch deletion, a reply to or resolution of a review thread,
-  `@codex review`, or Auto-fix.
-
-`codex-shipping-issues` is not a standing exception: Codex's writes come from the
-user's own request in that session (a request to ship an issue through merge covers its
-commits, push, PR, review corrections, and the gated merge; a request for a PR stops
-there), never from invoking the skill.
+  a review-bot comment, or Auto-fix.
 
 One request is a standing exception too: the human explicitly asking for an issue
 ("file an issue for this") is the sign-off for the `gh issue create` of each issue that
@@ -448,15 +439,10 @@ rewrite, `--no-verify`, weakening a gate, a release pipeline or signing, a relea
 a new dependency, `just labels`, or `just ruleset`. A skill that reaches one of those
 stops and asks.
 
-Which shipping skill runs where: in Codex, the repository-local `codex-shipping-issues`,
-which takes precedence over a global skill of the same name; in a Claude Code cloud
-session (`CLAUDE_CODE_REMOTE=true`), `cloud-claude-shipping-issues`, whose REST calls
-the session's GitHub proxy allows where `shipping-issues`' GraphQL calls are refused;
-`shipping-issues` only in a local Claude Code session. In Codex, every remote GitHub
-read and write goes through the connected GitHub MCP integration — never `gh`, directly
-or through a helper that calls it, and never a direct HTTP fallback; a missing MCP
-capability is reported instead. Local checkout, commit, and push stay in git, and a
-check that runs against a mocked `gh` is fine.
+Which shipping skill runs where: in a Claude Code cloud session
+(`CLAUDE_CODE_REMOTE=true`), `cloud-claude-shipping-issues`, whose REST calls the
+session's GitHub proxy allows where `shipping-issues`' GraphQL calls are refused;
+`shipping-issues` only in a local Claude Code session.
 
 ### Never taking over the developer's Mac
 
@@ -632,8 +618,7 @@ removing or narrowing its bullet here:
   `.claude/settings.json`: which commands run without a prompt is each person's own
   choice, in their user-level `~/.claude/settings.json` (generic rules: git, `gh`, the
   hook-bypass and force-push denies) or the gitignored `.claude/settings.local.json`
-  (this repository's rules: its `just` recipes, dependency changes), and for Codex CLI
-  in a gitignored `.codex/rules/local.rules`. That choice shapes where a human is
+  (this repository's rules: its `just` recipes, dependency changes). That choice shapes where a human is
   consulted rather than what is possible. A personal file should keep at `ask` the
   recipes that need a human or write outside the checkout (`test-local`, `logs-follow`,
   `install-cli`) and those that write to GitHub or rewrite the repository
@@ -647,7 +632,7 @@ removing or narrowing its bullet here:
   checkout (rustfmt, fed on stdin so it never rewrites a `mod` child) and reports a
   formatter failure back to the agent (exit 2) — a convenience on that host, not a gate.
   No other file type is formatted: JSON, YAML, and Markdown have no formatter here.
-  Codex CLI, another agent, and a human at a shell are bound by the instructions in this
+  Another agent and a human at a shell are bound by the instructions in this
   file and by the gates above.
 - **Nothing runs the `#[ignore]`d tests for you.** A CI runner has no logged-in GUI
   session and cannot be granted a TCC permission or reach a login Keychain, so a test
