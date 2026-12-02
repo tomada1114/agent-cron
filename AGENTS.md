@@ -342,10 +342,10 @@ not be edited by hand.
 
 | Agent | Takes |
 |---|---|
-| `executor` | a settled spec with a clear pass/fail: implementation, tests, getting a check green, bulk edits |
-| `architect` | complex multi-file implementation, design judgment, review and bug finding, synthesis, a spec that still has holes |
+| `executor` | a settled spec with a clear pass/fail: implementation, tests, getting a check green, bulk edits, wide detection across many files |
+| `architect` | design judgment, review and bug finding on a bounded scope (a diff, a few files), a foundation, a spec that still has holes |
 | `scout` | read-only, judgment-free research: collecting, enumerating, or summarizing without changing any file |
-| `worker` | single-shot, tool-free writing or checking from a complete brief |
+| `worker` | single-shot, tool-free writing or checking from a complete brief; synthesis of several reports pasted into the brief |
 
 These are Claude Code-only: like `.claude/rules/`, they are not mirrored, and Codex CLI
 reads nothing under `.claude/agents/`. Under Codex CLI, a step a skill hands to one of
