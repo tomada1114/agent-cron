@@ -340,8 +340,8 @@ not be edited by hand.
 
 | Agent | Takes |
 |---|---|
-| `executor` | a settled spec with a clear pass/fail: implementation, tests, getting a check green, bulk edits, wide detection across many files |
-| `architect` | design judgment, review and bug finding on a bounded scope (a diff, a few files), a foundation, a spec that still has holes |
+| `executor` | a settled spec with a clear pass/fail: implementation, tests, getting a check green, bulk edits |
+| `architect` | complex multi-file implementation, design judgment, review and bug finding (from a diff up to the whole repository by lens, one run per lens), refuting and triaging findings, synthesis, a spec that still has holes |
 | `scout` | read-only, judgment-free research: collecting, enumerating, or summarizing without changing any file |
 | `worker` | single-shot, tool-free writing or checking from a complete brief; synthesis of several reports pasted into the brief |
 
